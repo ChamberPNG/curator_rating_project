@@ -4,7 +4,7 @@ from app.main import app
 client = TestClient(app)
 
 def test_full_rating_workflow():
-    # 1. Создаём куратора
+    # создание куратора
     curator_resp = client.post(
         "/curators",
         json={
@@ -16,7 +16,7 @@ def test_full_rating_workflow():
     assert curator_resp.status_code == 200
     curator_id = curator_resp.json()["id"]
 
-    # 2. Создаём критерий оценки (10 баллов * вес 2.0 = 20 баллов)
+    # создание критерия оценки (10 баллов * вес 2.0 = 20 баллов)
     criterion_resp = client.post(
         "/criteria",
         json={
@@ -28,7 +28,7 @@ def test_full_rating_workflow():
     assert criterion_resp.status_code == 200
     criterion_id = criterion_resp.json()["id"]
 
-    # 3. Отправляем активность (по умолчанию статус pending)
+    # отправка активности, pending по умолачнию
     activity_resp = client.post(
         "/activities",
         json={
@@ -40,7 +40,7 @@ def test_full_rating_workflow():
     assert activity_resp.status_code == 200
     activity_id = activity_resp.json()["id"]
 
-    # 4. Подтверждаем активность
+    # подтверждение активности
     approve_resp = client.patch(
         f"/activities/{activity_id}/status",
         json={"status": "approved"},

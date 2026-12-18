@@ -51,3 +51,18 @@ class CuratorRatingItem(BaseModel):
     group_name: str
     approved_activities: int
     total_score: float
+    
+class CuratorUpdate(BaseModel):
+    full_name: str | None = Field(default=None, example="Иванов Иван Иванович")
+    department: str | None = Field(default=None, example="Кафедра информатики")
+    group_name: str | None = Field(default=None, example="ИВТ-21")
+
+class CriterionUpdate(BaseModel):
+    title: str | None = Field(default=None, example="Проведение кураторского часа")
+    base_points: float | None = Field(default=None, gt=0, example=10.0)
+    weight: float | None = Field(default=None, gt=0, example=1.5)
+
+class ActivityUpdate(BaseModel):
+    curator_id: int | None = None
+    criterion_id: int | None = None
+    description: str | None = Field(default=None, example="Новое описание проведённого мероприятия")

@@ -72,6 +72,63 @@ def list_activities(status: str | None = None, db: Session = Depends(get_db)):
         query = query.filter(models.ActivityLog.status == status)
     return query.all()
 
+@app.patch("/curators/{curator_id}", response_model=schemas.CuratorOut, tags=["Curators"])
+def update_curator(
+    curator_id: int,
+    payload: schemas.CuratorUpdate,
+    db: Session = Depends(get_db)
+):
+    curator = db.get(models.Curator, curator_id)
+    if not curator:
+        raise HTTPException(status_code=404, detail="Куратор не найден")
+
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(curator, field, value)
+
+    db.commit()
+    db.refresh(curator)
+    return curator
+
+@app.patch("/criteria/{criterion_id}", response_model=schemas.CriterionOut, tags=["Criteria"])
+def update_criterion(
+    criterion_id: int,
+    payload: schemas.CriterionUpdate,
+    db: Session = Depends(get_db)
+):
+    criterion = db.get(models.Criterion, criterion_id)
+    if not criterion:
+        raise HTTPException(status_code=404, detail="Критерий не найден")
+
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(criterion, field, value)
+
+    db.commit()
+    db.refresh(criterion)
+    return criterion
+
+@app.patch("/activities/{activity_id}", response_model=schemas.ActivityOut, tags=["Activities"])
+def update_activity(
+    activity_id: int,
+    payload: schemas.ActivityUpdate,
+    db: Session = Depends(get_db)
+):
+    activity = db.get(models.ActivityLog, activity_id)
+    if not activity:
+        raise HTTPException(status_code=404, detail="Запись об активности не найдена")
+
+    data = payload.model_dump(exclude_unset=True)
+    if "curator_id" in data and not db.get(models.Curator, data["curator_id"]):
+        raise HTTPException(status_code=404, detail="Куратор не найден")
+    if "criterion_id" in data and not db.get(models.Criterion, data["criterion_id"]):
+        raise HTTPException(status_code=404, detail="Критерий не найден")
+
+    for field, value in data.items():
+        setattr(activity, field, value)
+
+    db.commit()
+    db.refresh(activity)
+    return activity
+
 @app.get("/rating", response_model=list[schemas.CuratorRatingItem], tags=["Rating"])
 def get_rating(department: str | None = None, db: Session = Depends(get_db)):
     query = (
