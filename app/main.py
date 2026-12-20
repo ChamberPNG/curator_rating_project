@@ -1,3 +1,4 @@
+from fastapi.responses import FileResponse
 from fastapi import FastAPI, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import func
@@ -12,6 +13,10 @@ app = FastAPI(
     description="Сервис учёта и расчёта рейтинга кураторов учебных групп",
     version="1.0.0"
 )
+
+@app.get("/", include_in_schema=False)
+def serve_frontend():
+    return FileResponse("static/index.html")
 
 @app.post("/curators", response_model=schemas.CuratorOut, tags=["Curators"])
 def create_curator(payload: schemas.CuratorCreate, db: Session = Depends(get_db)):

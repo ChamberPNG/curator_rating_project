@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Рейтинг кураторов учебных групп</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; background: #f4f6f9; color: #222; margin: 0; padding: 24px; }
+        .container { max-width: 1100px; margin: 0 auto; }
+        h1 { margin-bottom: 8px; }
+        .subtitle { color: #666; margin-bottom: 24px; }
+        .card { background: #fff; border-radius: 10px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+        h2 { margin-top: 0; font-size: 18px; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+        input, select, button { width: 100%; padding: 10px; margin-top: 8px; margin-bottom: 12px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
+        button { background: #2563eb; color: #fff; border: none; font-weight: 600; cursor: pointer; }
+        button:hover { background: #1d4ed8; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { text-align: left; padding: 12px; border-bottom: 1px solid #eee; }
+        th { background: #f8fafc; font-weight: 600; }
+        .badge { padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; }
+        .pending { background: #fef3c7; color: #92400e; }
+        .approved { background: #d1fae5; color: #065f46; }
+        .rejected { background: #fee2e2; color: #991b1b; }
+        .btn-sm { width: auto; padding: 6px 10px; margin: 0 4px 0 0; font-size: 12px; }
+        .btn-approve { background: #10b981; }
+        .btn-approve:hover { background: #059669; }
+        .btn-reject { background: #ef4444; }
+        .btn-reject:hover { background: #dc2626; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Система учёта рейтинга кураторов</h1>
+    <div class="subtitle">Веб-интерфейс управления кураторами, критериями и модерации отчётов (<a href="/docs" target="_blank">Swagger API</a>)</div>
+
+    <!-- Таблица рейтинга -->
+    <div class="card">
+        <h2>Итоговый рейтинг кураторов</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Место</th>
+                    <th>ФИО куратора</th>
+                    <th>Кафедра</th>
+                    <th>Группа</th>
+                    <th>Подтверждено отчётов</th>
+                    <th>Итоговый балл</th>
+                </tr>
+            </thead>
+            <tbody id="rating-body"></tbody>
+        </table>
+    </div>
+
+    <!-- Формы добавления -->
+    <div class="grid">
+        <div class="card">
+            <h2>1. Добавить куратора</h2>
+            <form id="curator-form">
+                <input type="text" id="c-name" placeholder="ФИО куратора" required>
+                <input type="text" id="c-dept" placeholder="Кафедра / отделение" required>
+                <input type="text" id="c-group" placeholder="Учебная группа (например, ИВТ-25)" required>
+                <button type="submit">Создать куратора</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>2. Добавить критерий</h2>
+            <form id="criterion-form">
+                <input type="text" id="cr-title" placeholder="Название критерия" required>
+                <input type="number" step="0.1" id="cr-points" placeholder="Базовый балл (например, 10)" required>
+                <input type="number" step="0.1" id="cr-weight" placeholder="Вес коэффициента (например, 1.5)" value="1.0" required>
+                <button type="submit">Создать критерий</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>3. Отправить отчёт об активности</h2>
+            <form id="activity-form">
+                <select id="a-curator" required></select>
+                <select id="a-criterion" required></select>
+                <input type="text" id="a-desc" placeholder="Описание проведённого мероприятия" required>
+                <button type="submit">Отправить на проверку</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Журнал активностей -->
+    <div class="card">
+        <h2>Журнал активностей и модерация</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Куратор (ID)</th>
+                    <th>Критерий (ID)</th>
+                    <th>Описание</th>
+                    <th>Статус</th>
+                    <th>Действия</th>
+                </tr>
+            </thead>
+            <tbody id="activities-body"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    async function loadAll() {
+        // 1. Загрузка рейтинга
+        const ratingRes = await fetch('/rating');
+        const rating = await ratingRes.json();
+        document.getElementById('rating-body').innerHTML = rating.map(r => `
+            <tr>
+                <td><strong>#${r.rank}</strong></td>
+                <td>${r.full_name}</td>
+                <td>${r.department}</td>
+                <td>${r.group_name}</td>
+                <td>${r.approved_activities}</td>
+                <td><strong>${r.total_score}</strong></td>
+            </tr>
+        `).join('');
+
+        // 2. Загрузка списков для выпадающих меню
+        const [curatorsRes, criteriaRes] = await Promise.all([fetch('/curators'), fetch('/criteria')]);
+        const curators = await curatorsRes.json();
+        const criteria = await criteriaRes.json();
+
+        document.getElementById('a-curator').innerHTML = curators.map(c =>
+            `<option value="${c.id}">${c.full_name} (${c.group_name})</option>`
+        ).join('');
+
+        document.getElementById('a-criterion').innerHTML = criteria.map(cr =>
+            `<option value="${cr.id}">${cr.title} (${cr.base_points} × ${cr.weight})</option>`
+        ).join('');
+
+        // 3. Загрузка активностей
+        const actRes = await fetch('/activities');
+        const activities = await actRes.json();
+        document.getElementById('activities-body').innerHTML = activities.map(a => `
+            <tr>
+                <td>${a.id}</td>
+                <td>${a.curator_id}</td>
+                <td>${a.criterion_id}</td>
+                <td>${a.description}</td>
+                <td><span class="badge ${a.status}">${a.status}</span></td>
+                <td>
+                    <button class="btn-sm btn-approve" onclick="moderate(${a.id}, 'approved')">Подтвердить</button>
+                    <button class="btn-sm btn-reject" onclick="moderate(${a.id}, 'rejected')">Отклонить</button>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    document.getElementById('curator-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const res = await fetch('/curators', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                full_name: document.getElementById('c-name').value,
+                department: document.getElementById('c-dept').value,
+                group_name: document.getElementById('c-group').value
+            })
+        });
+        if (!res.ok) alert('Ошибка: возможно, такая группа уже существует');
+        e.target.reset();
+        loadAll();
+    };
+
+    document.getElementById('criterion-form').onsubmit = async (e) => {
+        e.preventDefault();
+        await fetch('/criteria', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                title: document.getElementById('cr-title').value,
+                base_points: parseFloat(document.getElementById('cr-points').value),
+                weight: parseFloat(document.getElementById('cr-weight').value)
+            })
+        });
+        e.target.reset();
+        loadAll();
+    };
+
+    document.getElementById('activity-form').onsubmit = async (e) => {
+        e.preventDefault();
+        await fetch('/activities', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                curator_id: parseInt(document.getElementById('a-curator').value),
+                criterion_id: parseInt(document.getElementById('a-criterion').value),
+                description: document.getElementById('a-desc').value
+            })
+        });
+        e.target.reset();
+        loadAll();
+    };
+
+    async function moderate(id, status) {
+        await fetch(`/activities/${id}/status`, {
+            method: 'PATCH',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({status})
+        });
+        loadAll();
+    }
+
+    loadAll();
+</script>
+</body>
+</html>
